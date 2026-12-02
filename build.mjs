@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const local = (path) => new URL(path, import.meta.url);
 const c = JSON.parse(await readFile(local('content.json'), 'utf8'));
@@ -27,8 +27,14 @@ const terrainBackground = "<div class=\"terrain-backdrop\" aria-hidden=\"true\">
 const terrainScript = "<script>\n(()=>{\n const holder=document.querySelector('.terrain-backdrop');\n const reduced=matchMedia('(prefers-reduced-motion: reduce)');\n const [viso,huayna]=holder.querySelectorAll('iframe');\n let pending=false;\n const clamp=x=>Math.max(0,Math.min(1,x));\n function update(){\n   pending=false;\n   const progress=clamp(scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight));\n   const rotation=reduced.matches?0:progress;\n   const blend=huayna.hasAttribute('data-ready')?clamp((progress-.31)/.25):0;\n   holder.style.setProperty('--andes',String(blend));\n   for(const [frame,position] of [[viso,clamp(rotation/.58)],[huayna,clamp((rotation-.31)/.69)]]){\n     if(!frame.hasAttribute('data-ready'))continue;\n     const child=frame.contentWindow;\n     child.scrollTo(0,position*Math.max(0,child.document.documentElement.scrollHeight-child.innerHeight));\n   }\n }\n function schedule(){if(!pending){pending=true;requestAnimationFrame(update);}}\n for(const frame of [viso,huayna]){\n   frame.addEventListener('load',()=>{\n     const child=frame.contentDocument;\n     if(!child?.querySelector('canvas'))return;\n     frame.setAttribute('data-ready','');\n     document.documentElement.classList.add('terrain-active');\n     schedule();\n   });\n   frame.src=frame.dataset.src;\n }\n addEventListener('scroll',schedule,{passive:true});\n addEventListener('resize',schedule);\n reduced.addEventListener('change',schedule);\n})();\n</script>";
 const page = (selfContained) => '<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Maxence Fontana, mechanical engineer and aerospace trade advisor in Los Angeles. Selected projects and experience."><title>Maxence Fontana</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap">'+(selfContained?'<style>'+css+'</style>':'<link rel="stylesheet" href="site.css">')+(selfContained?'':terrainStyles)+'</head><body>'+(selfContained?'':terrainBackground)+body+(selfContained?'<script>'+script+'</script>':'<script src="menu.js" defer></script>')+(selfContained?'':terrainScript)+'</body></html>\n';
 await mkdir(local('public/'), { recursive: true });
-await writeFile(local('public/index.html'), page(false));
+const mountainLink = '<a href="/" style="position:relative;z-index:1;display:block;background:#08090a;color:#eee;padding:7px max(16px,calc((100% - 1180px)/2));font:14px/1.4 system-ui;text-decoration:none">← Mont Viso</a>';
+await writeFile(local('public/portfolio.html'), page(false).replace('<body>', '<body>'+mountainLink));
+await copyFile(local('summit.html'), local('public/index.html'));
+for (const file of ['summit.js','summit-height.bin','summit-desktop.webp','summit-mobile.webp','summit-rock.webp']) {
+  await copyFile(local(file), local('public/'+file));
+}
 if (process.argv.includes('--review')) await writeFile(local('../Portfolio-Review-Academic.html'), page(true));
+
 
 
 
